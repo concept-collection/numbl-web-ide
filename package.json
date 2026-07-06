@@ -1,0 +1,26 @@
+{
+  "name": "numbl-web-ide",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "bash scripts/typecheck.sh",
+    "smoke": "node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "minwebide": "file:../minwebide",
+    "numbl": "^0.4.8",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.17",
+    "@types/react-dom": "^19.2.3",
+    "playwright": "^1.61.1",
+    "typescript": "^5.9.0",
+    "vite": "^7.0.0"
+  }
+}
