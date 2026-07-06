@@ -16,7 +16,7 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 const check = (name, ok) => console.log(`${ok ? 'OK  ' : 'FAIL'} ${name}`);
 // monaco renders spaces as U+00A0 — normalize before matching
-const outputText = async () => (await page.locator('.mw-output').innerText()).replace(/ /g, ' ');
+const outputText = async () => (await page.locator('.mw-output').innerText()).replace(/\u00a0/g, ' ');
 const waitForOutput = async (needle, timeout = 20000) => {
 	const start = Date.now();
 	while (Date.now() - start < timeout) {

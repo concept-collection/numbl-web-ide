@@ -25,12 +25,26 @@ try {
 	let ran = false;
 	for (let i = 0; i < 60 && !ran; i++) {
 		await page.waitForTimeout(500);
-		ran = ((await page.locator('.mw-output').innerText()).replace(/ /g, ' ')).includes('peak amplitude');
+		ran = ((await page.locator('.mw-output').innerText()).replace(/\u00a0/g, ' ')).includes('peak amplitude');
 	}
 	check('run output streamed', ran);
 	await page.waitForTimeout(2000);
 	check('figure view appears', await page.locator('.mw-auxbar .mw-panel-tab', { hasText: 'Figure 1' }).count() === 1);
 	await page.screenshot({ path: out + '/live-run.png' });
+
+	// mip: install + run the package demo
+	await page.getByText('scripts', { exact: true }).click();
+	await page.waitForTimeout(400);
+	await page.getByText('mip_demo.m', { exact: true }).click();
+	await page.waitForTimeout(600);
+	await page.locator('.mw-tab-action[title="numbl"]').click();
+	let mipRan = false;
+	for (let i = 0; i < 180 && !mipRan; i++) {
+		await page.waitForTimeout(500);
+		mipRan = ((await page.locator('.mw-output').innerText()).replace(/\u00a0/g, ' ')).includes('points inside: 201 / 2000');
+	}
+	check('mip demo runs live', mipRan);
+	await page.screenshot({ path: out + '/live-mip.png' });
 
 	console.log(errors.length ? 'page errors:\n  ' + errors.slice(0, 8).join('\n  ') : 'no page errors');
 } finally {
