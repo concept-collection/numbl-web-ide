@@ -1,4 +1,5 @@
 import { createWorkbench, type WorkbenchTheme } from 'minwebide';
+import { createMipSystem } from './numbl/mipSystem';
 import { createNumblRunner } from './numbl/runner';
 import { openProjectFileSystem, touchProject, type ProjectInfo } from './projects';
 
@@ -8,6 +9,10 @@ export async function openIde(container: HTMLElement, project: ProjectInfo, them
 	document.title = `${project.name} — numbl web IDE`;
 
 	const fs = await openProjectFileSystem(project.id);
+	const mip = await createMipSystem();
+	// fetch/refresh mip core in the background; runs await it (and say so
+	// in the output channel if they actually have to wait)
+	void mip.ensureCore().catch(() => { /* retried on the next run */ });
 
 	const workbench = createWorkbench(container, {
 		fileSystem: fs,
@@ -15,7 +20,7 @@ export async function openIde(container: HTMLElement, project: ProjectInfo, them
 		workspaceName: project.name,
 	});
 
-	const numbl = createNumblRunner(fs, workbench);
+	const numbl = createNumblRunner(fs, workbench, mip);
 	workbench.registerRunner(numbl.runner);
 
 	// the project indicator: click to go back to the project list
@@ -41,6 +46,7 @@ export async function openIde(container: HTMLElement, project: ProjectInfo, them
 			numbl.dispose();
 			workbench.dispose();
 			fs.dispose();
+			mip.dispose();
 		},
 	};
 }

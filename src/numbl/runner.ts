@@ -1,6 +1,7 @@
 import { monaco, type FileRunner, type RunContext, type Workbench, type WorkspaceFileSystem } from 'minwebide';
 import type { WorkspaceFile } from 'numbl';
 import { FigureManager } from './figures';
+import { MIP_SEARCH_PATH, type MipSystem } from './mipSystem';
 import type { RunRequest, VfsChanges, VfsFile, WorkerResponse } from './protocol';
 
 // The .m file runner. Follows numbl.org's IDE semantics: the whole project is
@@ -32,7 +33,7 @@ async function collectProjectFiles(fs: WorkspaceFileSystem): Promise<VfsFile[]> 
 	return files;
 }
 
-export function createNumblRunner(fs: WorkspaceFileSystem, workbench: Workbench): { runner: FileRunner; dispose(): void } {
+export function createNumblRunner(fs: WorkspaceFileSystem, workbench: Workbench, mip: MipSystem): { runner: FileRunner; dispose(): void } {
 	const figures = new FigureManager(workbench);
 	const decoder = new TextDecoder();
 
@@ -50,8 +51,9 @@ export function createNumblRunner(fs: WorkspaceFileSystem, workbench: Workbench)
 		if (!changes) {
 			return;
 		}
-		// scripts can write/delete files (save, csvwrite, delete, ...) — sync
-		// those changes from the run's VFS back into the project
+		// scripts can write/delete files (fopen/fprintf, delete, ...) — sync
+		// project changes back into the project, and /system/ changes (mip
+		// package installs) into the shared system store
 		for (const file of [...changes.created, ...changes.modified]) {
 			if (file.path.startsWith('/project/')) {
 				await fs.writeFile(file.path.slice('/project'.length), file.content);
@@ -62,17 +64,35 @@ export function createNumblRunner(fs: WorkspaceFileSystem, workbench: Workbench)
 				await fs.deleteFile(path.slice('/project'.length));
 			}
 		}
+		await mip.applyChanges(changes);
 	};
 
 	const run = async (context: RunContext): Promise<void> => {
 		context.output.clear();
 		figures.beginRun();
 
+		// mip core is fetched in the background when the IDE opens; only
+		// narrate when a run actually has to wait for it
+		if (!mip.isReady()) {
+			context.output.appendLine('[mip] installing package manager…');
+		}
+		await mip.ensureCore();
+
 		const mainFileName = context.uri.path.replace(/^\//, '');
-		const [code, allFiles] = await Promise.all([context.getText(), collectProjectFiles(fs)]);
-		const workspaceFiles: WorkspaceFile[] = allFiles
-			.filter(f => f.path !== mainFileName && f.path.endsWith('.m'))
-			.map(f => ({ name: f.path, source: decoder.decode(f.content) }));
+		const [code, projectFiles, systemFiles] = await Promise.all([
+			context.getText(),
+			collectProjectFiles(fs),
+			mip.collectFiles(),
+		]);
+		const workspaceFiles: WorkspaceFile[] = [
+			...projectFiles
+				.filter(f => f.path !== mainFileName && f.path.endsWith('.m'))
+				.map(f => ({ name: f.path, source: decoder.decode(f.content) })),
+			...systemFiles
+				.filter(f => f.path.endsWith('.m'))
+				.map(f => ({ name: f.path, source: decoder.decode(f.content) })),
+		];
+		const allFiles = [...projectFiles, ...systemFiles];
 
 		await new Promise<void>((resolve) => {
 			const w = ensureWorker();
@@ -117,7 +137,14 @@ export function createNumblRunner(fs: WorkspaceFileSystem, workbench: Workbench)
 						break;
 				}
 			};
-			const request: RunRequest = { type: 'run', code, mainFileName, vfsFiles: allFiles, workspaceFiles };
+			const request: RunRequest = {
+				type: 'run',
+				code,
+				mainFileName,
+				vfsFiles: allFiles,
+				workspaceFiles,
+				searchPaths: [MIP_SEARCH_PATH],
+			};
 			w.postMessage(request);
 		});
 	};

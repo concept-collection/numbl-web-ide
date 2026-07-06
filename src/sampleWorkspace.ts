@@ -15,6 +15,10 @@ tab bar:
 - \`scripts/animation.m\` — figures update live during the run (\`drawnow\`).
 - \`scripts/write_results.m\` — writes a file; it appears in the Explorer
   when the run finishes.
+- \`scripts/mip_demo.m\` — installs the \`inpoly\` package from the
+  [mip](https://mip.sh) registry on first run (\`mip load --install\`) and
+  uses it. Installed packages are cached in your browser, shared by all
+  projects, and refreshed automatically after 30 minutes of inactivity.
 
 Edits are saved with **Ctrl+S** and persist in your browser. Runs use the
 current editor contents, saved or not. Press **⏹** to stop a runaway run.
@@ -99,6 +103,33 @@ fclose(fid);
 disp('wrote results/summary.txt');
 `;
 
+const mipDemoM = `% mip package demo: installs the inpoly package (point-in-polygon test)
+% from the mip registry (https://mip.sh) on first run, then reuses the
+% cached install. See https://mip.sh for available packages.
+mip load --install inpoly
+
+% a star-shaped polygon
+k = (0:9)';
+r = 1 + 0.6 * (-1).^k;
+node = [r .* cos(pi/5 * k + pi/2), r .* sin(pi/5 * k + pi/2)];
+
+% classify random points
+rng(42);
+pts = 4 * rand(2000, 2) - 2;
+inside = inpoly2(pts, node);
+fprintf('points inside: %d / %d\\n', sum(inside), length(inside));
+
+figure;
+plot(pts(inside, 1), pts(inside, 2), '.');
+hold on;
+plot(pts(~inside, 1), pts(~inside, 2), '.');
+plot([node(:, 1); node(1, 1)], [node(:, 2); node(1, 2)]);
+hold off;
+axis equal;
+title('inpoly2: points inside a star');
+legend('inside', 'outside', 'polygon');
+`;
+
 export const sampleWorkspace: Record<string, string> = {
 	'/README.md': readme,
 	'/waves.m': wavesM,
@@ -106,5 +137,6 @@ export const sampleWorkspace: Record<string, string> = {
 	'/scripts/surface_demo.m': surfaceDemoM,
 	'/scripts/animation.m': animationM,
 	'/scripts/write_results.m': writeResultsM,
+	'/scripts/mip_demo.m': mipDemoM,
 	'/lib/mexican_hat.m': mexicanHatM,
 };

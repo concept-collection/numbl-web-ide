@@ -5,9 +5,10 @@ import type { PlotInstruction, WorkspaceFile } from 'numbl';
 // npm): one "run" request in, streamed output/drawnow messages out, ending
 // with "done" or "error".
 
-/** A raw file placed into the run's virtual file system (under /project). */
+/** A raw file placed into the run's virtual file system. */
 export interface VfsFile {
-	/** Project-relative path, e.g. 'scripts/demo.m'. */
+	/** Project-relative path ('scripts/demo.m' → /project) or an absolute
+	 *  VFS path such as '/system/mip/...'. */
 	path: string;
 	content: Uint8Array;
 }
@@ -18,10 +19,12 @@ export interface RunRequest {
 	code: string;
 	/** Project-relative path of the file being run. */
 	mainFileName: string;
-	/** Every project file, as bytes, for the virtual file system. */
+	/** Every project + system file, as bytes, for the virtual file system. */
 	vfsFiles: VfsFile[];
-	/** Every other project .m file, as text, callable as functions. */
+	/** Every other project + system .m file, as text, callable as functions. */
 	workspaceFiles: WorkspaceFile[];
+	/** Extra search paths (e.g. the mip core package directory). */
+	searchPaths?: string[];
 }
 
 export interface VfsChanges {

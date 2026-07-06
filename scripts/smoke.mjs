@@ -86,6 +86,31 @@ try {
 	check('written file appears in explorer', await page.getByText('summary.txt', { exact: true }).count() === 1);
 	await page.screenshot({ path: out + '/n-results.png' });
 
+	// mip: first run downloads mip core + the inpoly package
+	await page.getByText('mip_demo.m', { exact: true }).click();
+	await page.waitForTimeout(600);
+	await page.locator('.mw-tab-action[title="numbl"]').click();
+	check('mip demo output (install + run)', await waitForOutput('points inside: 201 / 2000', 90000));
+	await page.waitForTimeout(1000);
+	check('mip demo figure', await page.locator('.mw-auxbar .mw-panel-tab', { hasText: 'Figure 1' }).count() === 1);
+	await page.screenshot({ path: out + '/n-mip.png' });
+	check('system store persisted', await page.evaluate(async () =>
+		(await indexedDB.databases()).some((db) => db.name === 'numbl-web-ide-system')));
+
+	// mip: after a full reload the persisted install is reused
+	const projectUrl = page.url();
+	await page.goto('about:blank');
+	await page.goto(projectUrl, { waitUntil: 'networkidle' });
+	await page.waitForTimeout(1500);
+	await page.getByText('scripts', { exact: true }).click();
+	await page.waitForTimeout(400);
+	await page.getByText('mip_demo.m', { exact: true }).click();
+	await page.waitForTimeout(600);
+	const reuseStart = Date.now();
+	await page.locator('.mw-tab-action[title="numbl"]').click();
+	check('mip reuse after reload', await waitForOutput('points inside: 201 / 2000', 30000));
+	console.log(`     (reuse run took ${((Date.now() - reuseStart) / 1000).toFixed(1)}s)`);
+
 	// project lifecycle basics
 	await page.getByTitle('Back to projects').click();
 	await page.waitForTimeout(800);

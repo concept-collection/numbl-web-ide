@@ -51,6 +51,7 @@ self.onmessage = (event: MessageEvent<RunRequest>) => {
 			},
 			msg.workspaceFiles,
 			mainAbsPath,
+			msg.searchPaths,
 		);
 		// onDrawnow flushes (and clears) the instruction buffer mid-run, so
 		// result.plotInstructions is only the tail since the last drawnow
