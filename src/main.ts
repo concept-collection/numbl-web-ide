@@ -1,4 +1,5 @@
 import { loadBuiltinTheme, registerBuiltinLanguages } from 'minwebide';
+import { openGitHubRoute } from './githubOpen';
 import { openIde } from './ide';
 import { renderLanding } from './landing';
 import { registerMatlabLanguage } from './numbl/language';
@@ -7,6 +8,10 @@ import { getProject } from './projects';
 // Routes:
 //   #/                     project picker (landing page)
 //   #/project/<id>         the IDE, opened on that project's file system
+//   #/github/<spec>        a GitHub repo as its own workspace (owner/repo[@ref],
+//                          or a URL-encoded github.com URL); imports on first
+//                          visit, then keeps a local editable copy — the URL
+//                          stays on this route and no project is created
 
 async function start(): Promise<void> {
 	// dev never uses a service worker (isolation comes from server headers) —
@@ -44,6 +49,12 @@ async function start(): Promise<void> {
 			current?.dispose();
 			current = undefined;
 			app.textContent = '';
+
+			const github = location.hash.match(/^#\/github\/(.+)$/);
+			if (github) {
+				current = await openGitHubRoute(app, decodeURIComponent(github[1]), theme);
+				return;
+			}
 
 			const match = location.hash.match(/^#\/project\/([a-z0-9]+)/i);
 			if (match) {
