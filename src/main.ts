@@ -1,17 +1,26 @@
-import { loadBuiltinTheme, registerBuiltinLanguages } from 'minwebide';
-import { openGitHubRoute } from './githubOpen';
-import { openIde } from './ide';
-import { renderLanding } from './landing';
+import { loadBuiltinTheme, registerBuiltinLanguages, startProjectApp, type ProjectAppConfig } from 'minwebide';
+import { openNumblWorkbench } from './ide';
 import { registerMatlabLanguage } from './numbl/language';
-import { getProject } from './projects';
+import { sampleWorkspace } from './sampleWorkspace';
 
-// Routes:
-//   #/                     project picker (landing page)
-//   #/project/<id>         the IDE, opened on that project's file system
-//   #/github/<spec>        a GitHub repo as its own workspace (owner/repo[@ref],
-//                          or a URL-encoded github.com URL); imports on first
-//                          visit, then keeps a local editable copy — the URL
-//                          stays on this route and no project is created
+const config: ProjectAppConfig = {
+	appId: 'numbl-web-ide',
+	appName: 'numbl web IDE',
+	assembleWorkbench: openNumblWorkbench,
+	startingFiles: ['/waves.m', '/main.m', '/README.md'],
+	landing: {
+		subtitle: 'Run MATLAB-syntax .m files in your browser. Projects are stored locally, in your browser.',
+		links: [
+			{ label: 'numbl.org', href: 'https://numbl.org' },
+			{ label: 'github.com/concept-collection/numbl-web-ide', href: 'https://github.com/concept-collection/numbl-web-ide' },
+		],
+		sampleWorkspace,
+		sampleButtonTitle: 'Seeded with runnable scripts: plots, a 3-D surface, an animation, and file output',
+		emptyWorkspace: (project) => ({
+			'/main.m': `% ${project.name}\n% Write MATLAB-syntax code here and press the run button (▶).\n\ndisp('hello from numbl');\n`,
+		}),
+	},
+};
 
 async function start(): Promise<void> {
 	// dev never uses a service worker (isolation comes from server headers) —
@@ -29,51 +38,13 @@ async function start(): Promise<void> {
 		}
 	}
 
-	const app = document.getElementById('app')!;
-
 	// one-time global setup: theme + languages are shared by all views;
 	// MATLAB registers last so it wins the .m extension
 	const theme = await loadBuiltinTheme('dark_modern');
 	await registerBuiltinLanguages(theme);
 	registerMatlabLanguage();
 
-	let current: { dispose(): void } | undefined;
-	let navigating = false;
-
-	const route = async () => {
-		if (navigating) {
-			return;
-		}
-		navigating = true;
-		try {
-			current?.dispose();
-			current = undefined;
-			app.textContent = '';
-
-			const github = location.hash.match(/^#\/github\/(.+)$/);
-			if (github) {
-				current = await openGitHubRoute(app, decodeURIComponent(github[1]), theme);
-				return;
-			}
-
-			const match = location.hash.match(/^#\/project\/([a-z0-9]+)/i);
-			if (match) {
-				const project = getProject(match[1]);
-				if (project) {
-					current = await openIde(app, project, theme);
-					return;
-				}
-				// unknown project id: fall through to the landing page
-				history.replaceState(null, '', '#/');
-			}
-			current = renderLanding(app, theme);
-		} finally {
-			navigating = false;
-		}
-	};
-
-	window.addEventListener('hashchange', route);
-	await route();
+	await startProjectApp(document.getElementById('app')!, theme, config);
 }
 
 start();
