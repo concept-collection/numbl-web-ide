@@ -7,9 +7,10 @@ name: Deploy to Pages
 #     so minwebide is cloned from github.com with git;
 #   - there is no cache service and no hashFiles(), so the VS Code source is
 #     fetched on every run rather than cached;
-#   - a cofferdam site is served at /<collection>/<repo>/site/, not at
-#     /<repo>/, so the base path comes from configure-pages (which therefore
-#     has to run before the build) rather than being written out by hand.
+#   - a cofferdam site is served where the vault says, at /<collection>/<repo>/site/
+#     or at the root of an origin of its own, never at /<repo>/, so the base
+#     path comes from configure-pages (which therefore has to run before the
+#     build) rather than being written out by hand.
 
 on:
   push:
@@ -63,7 +64,7 @@ jobs:
       - name: Build
         working-directory: numbl-web-ide
         env:
-          DEPLOY_BASE: ${{ steps.pages.outputs.base_path }}/
+          DEPLOY_BASE: ${{ steps.pages.outputs.base_path }}
         run: npm run build
 
       - name: Upload artifact
